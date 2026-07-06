@@ -1,14 +1,4 @@
--- [[ MVX HUB - V41 FIXED MASTER EDITION ]] --
-
-local Flags = {
-    AutoBuy = false, NightSteal = false, SpeedToggle = false, 
-    NoClip = false, InfJump = false, FPSBoost = false, 
-    EventSniper = false, FlingEngine = false, AutoHarvestSell = false
-}
-
-local TargetSeed = "bamboo" 
-local FlingTargetName = ""
-local SpecialTargets = {"golden", "rainbow", "mega"}
+-- [[ GOTED HUB V57 - THE ULTIMATE FULL COMPILATION ]] --
 
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
@@ -17,134 +7,220 @@ local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
-local Character, HRP
-local function UpdateCache(char)
-    Character = char
-    HRP = char:WaitForChild("HumanoidRootPart", 5)
-end
-LocalPlayer.CharacterAdded:Connect(UpdateCache)
-if LocalPlayer.Character then UpdateCache(LocalPlayer.Character) end
+-- --- MASTER STATE REGISTRY ---
+local Flags = {
+    NightSteal = false,
+    AutoBuy = false,
+    AutoSell = false,
+    EventSniper = false,
+    FlingEngine = false,
+    InfJump = false,
+    NoClip = false,
+    SpeedToggle = false,
+    FPSBoost = false
+}
 
--- --- PROXIMITY ENGINE ---
-local function FirePrompt(prompt)
-    if prompt:IsA("ProximityPrompt") then 
-        fireproximityprompt(prompt) 
-    end
+local TargetSeed = "bamboo"
+local TargetMutation = "none" -- options: none, bloodlit, rainbow, mega, gold
+local FlingTargetName = ""
+local SpecialTargets = {"gold seed", "rainbow seed", "mega seed", "golden seed", "bloodlit"}
+local CustomWalkSpeed = 70
+
+-- --- 1. STRICT ANTI-SELF HARVEST PROTECTION ---
+local function IsPlotFriendly(plot)
+    if not plot then return false end
+    local pName = string.lower(LocalPlayer.Name or "")
+    local pDisplay = string.lower(LocalPlayer.DisplayName or "")
+    local plotName = string.lower(plot.Name or "")
+    
+    if string.find(plotName, pName) or string.find(plotName, pDisplay) then return true end
+    if plot:FindFirstChild("Owner") and plot.Owner.Value == LocalPlayer then return true end
+    
+    return false
 end
 
--- --- MOVEMENT ENGINE ---
-RunService.Heartbeat:Connect(function()
-    if Character and HRP and Character:FindFirstChild("Humanoid") then
-        if Flags.SpeedToggle then Character.Humanoid.WalkSpeed = 70 end
-        if Flags.NoClip then
-            for _, p in pairs(Character:GetDescendants()) do 
-                if p:IsA("BasePart") then p.CanCollide = false end 
+-- --- 2. MOON RADAR & ACCURATE PREDICTION HUD ---
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "GotedMaster_Secure"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = game:GetService("CoreGui")
+
+local HUD = Instance.new("TextLabel", ScreenGui)
+HUD.Size = UDim2.new(0, 360, 0, 70)
+HUD.Position = UDim2.new(0.5, -180, 0, 15)
+HUD.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+HUD.BackgroundTransparency = 0.1
+HUD.Font = Enum.Font.Code
+HUD.TextSize = 13
+HUD.TextColor3 = Color3.new(1, 1, 1)
+HUD.Text = "🌙 SCANNING ATMOSPHERE TIMELINES..."
+Instance.new("UICorner", HUD).CornerRadius = UDim.new(0, 8)
+local HUDStroke = Instance.new("UIStroke", HUD)
+HUDStroke.Color = Color3.fromRGB(138, 43, 226)
+
+task.spawn(function()
+    while true do
+        pcall(function()
+            local w = (Lighting:GetAttribute("Weather") or Workspace:GetAttribute("Weather") or "Normal"):lower()
+            local clock = Lighting.ClockTime
+            local isNight = (clock >= 18 or clock <= 6)
+            
+            local remainingTime = 0
+            local timerString = ""
+            
+            if not isNight then
+                remainingTime = math.max(0, 18 - clock)
+                local minutes = math.floor(remainingTime * 60)
+                timerString = string.format("\n🌙 NIGHT FALLS IN: %dm\nPREDICTION: [6%% Rainbow | 2%% Mega]", minutes)
+                HUD.Text = "☀️ DAYTIME (GROWING PHASE)" .. timerString
+                HUD.TextColor3 = Color3.fromRGB(255, 223, 0)
+                HUDStroke.Color = Color3.fromRGB(255, 223, 0)
+            else
+                if clock >= 18 then
+                    remainingTime = (24 - clock) + 6
+                else
+                    remainingTime = 6 - clock
+                end
+                local minutes = math.floor(remainingTime * 60)
+                timerString = string.format("\n☀️ DAYBREAK IN: %dm", minutes)
+                
+                if w:find("blood") then 
+                    HUD.Text = "🩸 BLOOD MOON ACTIVE\n[CROP MUTATION RATES MAXIMUM]" .. timerString
+                    HUD.TextColor3 = Color3.fromRGB(255, 0, 0)
+                    HUDStroke.Color = Color3.fromRGB(255, 0, 0)
+                elseif w:find("rainbow") then 
+                    HUD.Text = "🌈 RAINBOW MOON ACTIVE (6%% CHANCE)\n[SNIPING SEEDS & PET EVENTS]" .. timerString
+                    HUD.TextColor3 = Color3.fromRGB(255, 105, 180)
+                    HUDStroke.Color = Color3.fromRGB(255, 105, 180)
+                elseif w:find("mega") then 
+                    HUD.Text = "🌕 MEGA MOON ACTIVE (2%% RARE CHANCE)\n[SNIPING MAP MEGA SEEDS]" .. timerString
+                    HUD.TextColor3 = Color3.fromRGB(0, 255, 255)
+                    HUDStroke.Color = Color3.fromRGB(0, 255, 255)
+                else 
+                    HUD.Text = "🌙 NORMAL NIGHT ACTIVE\n[STEAL ENGINE SYSTEM FULLY ARMED]" .. timerString
+                    HUD.TextColor3 = Color3.fromRGB(200, 200, 200)
+                    HUDStroke.Color = Color3.fromRGB(45, 45, 55)
+                end
             end
+        end)
+        task.wait(1)
+    end
+end)
+
+-- --- 3. SMART AUTOMATION ENGINES ---
+
+-- Steal Engine with automatic plot safety filters and owner tracking
+task.spawn(function()
+    while true do
+        task.wait(0.4)
+        if Flags.NightSteal and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+            local originalCFrame = LocalPlayer.Character.HumanoidRootPart.CFrame
+            
+            pcall(function()
+                for _, plot in ipairs(Workspace:GetChildren()) do
+                    if not Flags.NightSteal then break end
+                    
+                    -- Check if it's a plot and ensure it is not yours
+                    if (string.find(string.lower(plot.Name), "plot") or plot:FindFirstChild("Owner")) and not IsPlotFriendly(plot) then
+                        
+                        -- Look through server players to see if someone is standing inside the boundary
+                        local isOwnerPresent = false
+                        local plotPosition = plot:GetPivot().Position
+                        
+                        for _, player in ipairs(Players:GetPlayers()) do
+                            if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+                                local distance = (player.Character.HumanoidRootPart.Position - plotPosition).Magnitude
+                                if distance < 45 then
+                                    isOwnerPresent = true
+                                    break
+                                end
+                            end
+                        end
+                        
+                        -- Run harvest loop only if the garden area is safe and clear
+                        if not isOwnerPresent then
+                            for _, p in ipairs(plot:GetDescendants()) do
+                                if p:IsA("ProximityPrompt") and string.find(string.lower(p.ActionText or ""), "harvest") then
+                                    local pName = string.lower(p.Parent and p.Parent.Name or "")
+                                    
+                                    if TargetMutation == "none" or string.find(pName, TargetMutation) then
+                                        LocalPlayer.Character.HumanoidRootPart.CFrame = p.Parent.CFrame
+                                        task.wait(0.15)
+                                        fireproximityprompt(p)
+                                        task.wait(0.1)
+                                        LocalPlayer.Character.HumanoidRootPart.CFrame = originalCFrame
+                                        task.wait(0.3)
+                                    end
+                                end
+                            end
+                        end
+                        
+                    end
+                end
+            end)
         end
     end
 end)
 
-UserInputService.JumpRequest:Connect(function()
-    if Flags.InfJump and Character and Character:FindFirstChild("Humanoid") then 
-        Character.Humanoid:ChangeState("Jumping") 
-    end
-end)
-
--- --- PERFORMANCE ENGINE (LAG FIX) ---
-local function ApplyFPSBoost()
-    settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
-    Lighting.GlobalShadows = false
-    Lighting.EnvironmentSpecularScale = 0
-    Workspace.Terrain.WaterWaveSize = 0
-    for _, v in pairs(Workspace:GetDescendants()) do
-        if v:IsA("Decal") or v:IsA("Texture") or v:IsA("ParticleEmitter") then v:Destroy() end
-        if v:IsA("BasePart") then v.Material = Enum.Material.SmoothPlastic v.CastShadow = false end
-    end
-end
-
--- --- FLING SYSTEM ---
-local function ExecuteTargetFling()
-    if not Flags.FlingEngine or not HRP or FlingTargetName == "" then return end
-    local targetPlayer = Players:FindFirstChild(FlingTargetName)
-    if not targetPlayer or not targetPlayer.Character or not targetPlayer.Character:FindFirstChild("HumanoidRootPart") then return end
-    local targetHRP = targetPlayer.Character.HumanoidRootPart
-    
-    local oldCFrame = HRP.CFrame
-    local bV = Instance.new("BodyVelocity", HRP)
-    bV.MaxForce = Vector3.new(4000, 4000, 4000)
-    bV.Velocity = Vector3.new(0, 50, 0)
-    
-    local bAV = Instance.new("BodyAngularVelocity", HRP)
-    bAV.MaxTorque = Vector3.new(1, 1, 1) * 100000
-    bAV.AngularVelocity = Vector3.new(0, 500, 0)
-    
-    for i = 1, 20 do
-        if not Flags.FlingEngine then break end
-        HRP.CFrame = targetHRP.CFrame * CFrame.new(0, 0.5, 0)
-        task.wait(0.05)
-    end
-    bV:Destroy() bAV:Destroy()
-    HRP.CFrame = oldCFrame
-end
-
--- --- LAG-OPTIMIZED AUTOMATION LOOP ---
-task.spawn(function()
-    while true do
-        task.wait(0.25) -- Optimized interval to drop CPU usage drastically
-        pcall(function()
-            if Flags.FPSBoost then ApplyFPSBoost() end
-            
-            -- Only search interactive areas, not the entire Workspace
-            for _, obj in pairs(Workspace:GetDescendants()) do
-                if obj:IsA("ProximityPrompt") then
-                    local pName = string.lower(obj.Parent.Name .. obj.ObjectText .. obj.ActionText)
-                    local act = string.lower(obj.ActionText)
-                    
-                    -- Auto Buy Packs
-                    if Flags.AutoBuy and string.find(pName, string.lower(TargetSeed)) then 
-                        FirePrompt(obj) 
-                    end
-                    
-                    -- Event Sniper & Immediate Harvest/Sell
-                    if Flags.EventSniper or Flags.AutoHarvestSell then
-                        if string.find(act, "harvest") or string.find(act, "collect") or string.find(act, "claim") or string.find(act, "sell") then
-                            FirePrompt(obj)
-                        else
-                            for _, term in pairs(SpecialTargets) do
-                                if string.find(pName, term) then FirePrompt(obj) end
-                            end
-                        end
-                    end
-                end
-            end
-        end)
-    end
-end)
-
--- --- FIXED NIGHT STEAL SYSTEM ---
+-- Auto Buy Engine
 task.spawn(function()
     while true do
         task.wait(0.5)
-        if Flags.NightSteal and HRP then
+        if Flags.AutoBuy then
             pcall(function()
-                for _, plot in pairs(Workspace:GetChildren()) do
-                    local plotName = string.lower(plot.Name)
-                    if string.find(plotName, "plot") or string.find(plotName, "garden") then
-                        local isOwnPlot = false
-                        if string.find(plotName, string.lower(LocalPlayer.Name)) or string.find(plotName, string.lower(LocalPlayer.DisplayName)) then
-                            isOwnPlot = true
+                for _, obj in ipairs(Workspace:GetDescendants()) do
+                    if not Flags.AutoBuy then break end
+                    if obj:IsA("ProximityPrompt") then
+                        local text = string.lower((obj.Parent and obj.Parent.Name or "") .. (obj.ObjectText or "") .. (obj.ActionText or ""))
+                        if string.find(text, string.lower(TargetSeed)) and (string.find(text, "buy") or string.find(text, "purchase")) then
+                            fireproximityprompt(obj)
                         end
-                        if plot:FindFirstChild("Owner") and plot.Owner.Value == LocalPlayer then
-                            isOwnPlot = true
+                    end
+                end
+            end)
+        end
+    end
+end)
+
+-- Auto Sell Engine (Teleports to sell zone, prompt fires, teleports you right back)
+task.spawn(function()
+    while true do
+        task.wait(0.5)
+        if Flags.AutoSell and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+            pcall(function()
+                for _, obj in ipairs(Workspace:GetDescendants()) do
+                    if not Flags.AutoSell then break end
+                    if obj:IsA("ProximityPrompt") then
+                        local text = string.lower(obj.ActionText or "")
+                        if string.find(text, "sell") then
+                            local originalCFrame = LocalPlayer.Character.HumanoidRootPart.CFrame
+                            LocalPlayer.Character.HumanoidRootPart.CFrame = obj.Parent.CFrame
+                            task.wait(0.2)
+                            fireproximityprompt(obj)
+                            task.wait(0.1)
+                            LocalPlayer.Character.HumanoidRootPart.CFrame = originalCFrame
+                            break
                         end
-                        
-                        if not isOwnPlot then
-                            for _, p in pairs(plot:GetDescendants()) do
-                                if p:IsA("ProximityPrompt") and (string.find(string.lower(p.ActionText), "harvest") or string.find(string.lower(p.ActionText), "steal")) then
-                                    HRP.CFrame = p.Parent.CFrame
-                                    task.wait(0.1)
-                                    FirePrompt(p)
-                                end
+                    end
+                end
+            end)
+        end
+    end
+end)
+
+-- Special Event Moon Sniper
+task.spawn(function()
+    while true do
+        task.wait(0.4)
+        if Flags.EventSniper then
+            pcall(function()
+                for _, obj in ipairs(Workspace:GetDescendants()) do
+                    if not Flags.EventSniper then break end
+                    if obj:IsA("ProximityPrompt") then
+                        local text = string.lower((obj.Parent and obj.Parent.Name or "") .. (obj.ObjectText or "") .. (obj.ActionText or ""))
+                        for _, term in ipairs(SpecialTargets) do
+                            if string.find(text, term) then
+                                fireproximityprompt(obj)
                             end
                         end
                     end
@@ -154,135 +230,179 @@ task.spawn(function()
     end
 end)
 
--- --- VISUAL ENGINE PANEL ---
-local ScreenGui = Instance.new("ScreenGui", game.CoreGui)
-local MainFrame = Instance.new("Frame", ScreenGui)
-MainFrame.Size, MainFrame.Position = UDim2.new(0, 430, 0, 360), UDim2.new(0.5, -215, 0.5, -180)
-MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
-MainFrame.Active = true MainFrame.Draggable = true
-Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 8)
+-- Linear Impulse Fling Module
+local function ExecuteTargetFling()
+    local HRP = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    if not Flags.FlingEngine or not HRP or FlingTargetName == "" then return end
+    local targetPlayer = Players:FindFirstChild(FlingTargetName)
+    if not targetPlayer or not targetPlayer.Character then return end
+    local targetHRP = targetPlayer.Character:FindFirstChild("HumanoidRootPart")
+    if not targetHRP then return end
+    
+    local oldCFrame = HRP.CFrame
+    local attachment = Instance.new("Attachment", HRP)
+    local force = Instance.new("VectorForce", HRP)
+    force.Attachment0 = attachment
+    force.Force = Vector3.new(0, 99999, 0)
+    
+    for i = 1, 40 do
+        if not Flags.FlingEngine or not targetHRP or not HRP then break end
+        HRP.CFrame = targetHRP.CFrame * CFrame.new(math.random(-1, 1), 0, math.random(-1, 1))
+        HRP.Velocity = Vector3.new(200, 200, 200)
+        task.wait(0.02)
+    end
+    
+    force:Destroy()
+    attachment:Destroy()
+    HRP.CFrame = oldCFrame
+    Flags.FlingEngine = false
+end
 
-local FrameGlow = Instance.new("Frame", MainFrame)
-FrameGlow.Size, FrameGlow.Position = UDim2.new(1.02, 0, 1.02, 0), UDim2.new(-0.01, 0, -0.01, 0)
-FrameGlow.BackgroundColor3 = Color3.fromRGB(138, 43, 226)
-FrameGlow.ZIndex = 0
-Instance.new("UICorner", FrameGlow).CornerRadius = UDim.new(0, 10)
-
-local TopBar = Instance.new("TextLabel", MainFrame)
-TopBar.Size, TopBar.Position = UDim2.new(0.92, 0, 0, 40), UDim2.new(0.04, 0, 0.03, 0)
-TopBar.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
-TopBar.TextColor3 = Color3.fromRGB(0, 255, 127)
-TopBar.Font, TopBar.TextSize = Enum.Font.Code, 12
-Instance.new("UICorner", TopBar)
-
--- --- MOON PREDICTION TIMER SETUP ---
-local TimeToNextMoon = 300
-task.spawn(function()
-    while true do
-        local clock = Lighting.ClockTime
-        -- Standard Roblox Day cycle pattern match (predicting midnight moon cycles)
-        if clock >= 18 or clock <= 6 then
-            TopBar.Text = "🌙 SPECIAL MOON EVENT ACTIVE! SNIPING..."
-            TopBar.TextColor3 = Color3.fromRGB(255, 215, 0)
-        else
-            local remainingMinutes = math.floor((18 - clock) * 60)
-            if remainingMinutes < 0 then remainingMinutes = 0 end
-            TopBar.Text = "🌤️ NEXT MOON CYCLE IN approx: " .. remainingMinutes .. " MINS"
-            TopBar.TextColor3 = Color3.fromRGB(0, 255, 127)
-        end
-        task.wait(1)
+-- --- 4. UTILITY RUNTIME LISTENERS ---
+UserInputService.JumpRequest:Connect(function()
+    if Flags.InfJump and LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+        LocalPlayer.Character:FindFirstChildOfClass("Humanoid"):ChangeState(Enum.HumanoidStateType.Jumping)
     end
 end)
 
--- SCROLLING PLAYER LIST
+RunService.Stepped:Connect(function()
+    if Flags.NoClip and LocalPlayer.Character then
+        for _, part in ipairs(LocalPlayer.Character:GetDescendants()) do
+            if part:IsA("BasePart") then part.CanCollide = false end
+        end
+    end
+end)
+
+RunService.Heartbeat:Connect(function()
+    if Flags.SpeedToggle and LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+        LocalPlayer.Character:FindFirstChildOfClass("Humanoid").WalkSpeed = CustomWalkSpeed
+    end
+end)
+
+local function ToggleFPSBoost(state)
+    if state then
+        settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
+        Lighting.GlobalShadows = false
+        for _, v in ipairs(Workspace:GetDescendants()) do
+            if v:IsA("Decal") or v:IsA("Texture") or v:IsA("ParticleEmitter") then v:Destroy() end
+            if v:IsA("BasePart") then v.Material = Enum.Material.SmoothPlastic v.CastShadow = false end
+        end
+    end
+end
+
+-- --- 5. COMPACT GRAPHICAL INTERFACE USER MENU ---
+local MainFrame = Instance.new("Frame", ScreenGui)
+MainFrame.Size = UDim2.new(0, 430, 0, 360)
+MainFrame.Position = UDim2.new(0.5, -215, 0.5, -140)
+MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 8)
+
+local Header = Instance.new("TextLabel", MainFrame)
+Header.Size = UDim2.new(0.92, 0, 0, 35)
+Header.Position = UDim2.new(0.04, 0, 0.03, 0)
+Header.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+Header.TextColor3 = Color3.fromRGB(0, 255, 127)
+Header.Font = Enum.Font.Code
+Header.TextSize = 14
+Header.Text = "GOTED HUB // V57 MASTER COMPILATION"
+Instance.new("UICorner", Header)
+
 local PlayerScroll = Instance.new("ScrollingFrame", MainFrame)
-PlayerScroll.Size, PlayerScroll.Position = UDim2.new(0.45, 0, 0, 100), UDim2.new(0.04, 0, 0.16, 0)
+PlayerScroll.Size = UDim2.new(0.45, 0, 0, 85)
+PlayerScroll.Position = UDim2.new(0.04, 0, 0.15, 0)
 PlayerScroll.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
 PlayerScroll.ScrollBarThickness = 3
 local UIList = Instance.new("UIListLayout", PlayerScroll)
 UIList.SortOrder = Enum.SortOrder.Name
-UIList.Padding = UDim.new(0, 5)
-
-UIList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-    PlayerScroll.CanvasSize = UDim2.new(0, 0, 0, UIList.AbsoluteContentSize.Y)
-end)
 
 local SelectedLabel = Instance.new("TextLabel", MainFrame)
-SelectedLabel.Size, SelectedLabel.Position = UDim2.new(0.43, 0, 0, 25), UDim2.new(0.53, 0, 0.16, 0)
+SelectedLabel.Size = UDim2.new(0.43, 0, 0, 25)
+SelectedLabel.Position = UDim2.new(0.53, 0, 0.15, 0)
 SelectedLabel.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
 SelectedLabel.TextColor3 = Color3.fromRGB(255, 255, 0)
-SelectedLabel.Font, SelectedLabel.Text = Enum.Font.SourceSansBold, "Target: None"
+SelectedLabel.Font = Enum.Font.SourceSansBold
+SelectedLabel.Text = "Target: None"
 Instance.new("UICorner", SelectedLabel)
 
 local function UpdatePlayerList()
     PlayerScroll:ClearAllChildren()
-    local Layout = Instance.new("UIListLayout", PlayerScroll)
-    Layout.SortOrder, Layout.Padding = Enum.SortOrder.Name, UDim.new(0, 5)
-    
+    local list = Instance.new("UIListLayout", PlayerScroll)
+    list.SortOrder = Enum.SortOrder.Name
     for _, p in ipairs(Players:GetPlayers()) do
         if p ~= LocalPlayer then
-            local btn = Instance.new("TextButton", PlayerScroll)
-            btn.Size = UDim2.new(1, -10, 0, 25) btn.Text = p.Name
-            btn.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
-            btn.TextColor3, btn.Font = Color3.new(1, 1, 1), Enum.Font.SourceSans
-            
-            btn.MouseButton1Down:Connect(function()
-                for _, b in pairs(PlayerScroll:GetChildren()) do 
-                    if b:IsA("TextButton") then b.BackgroundColor3 = Color3.fromRGB(40, 40, 50) end 
-                end
-                btn.BackgroundColor3 = Color3.fromRGB(0, 255, 0) -- GREEN LIGHT
+            local pBtn = Instance.new("TextButton", PlayerScroll)
+            pBtn.Size = UDim2.new(1, 0, 0, 25)
+            pBtn.Text = p.Name
+            pBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+            pBtn.TextColor3 = Color3.new(1, 1, 1)
+            pBtn.Font = Enum.Font.SourceSans
+            pBtn.TextSize = 12
+            pBtn.MouseButton1Down:Connect(function()
                 FlingTargetName = p.Name
                 SelectedLabel.Text = "Target: " .. p.Name
             end)
         end
     end
 end
-Players.PlayerAdded:Connect(UpdatePlayerList) Players.PlayerRemoving:Connect(UpdatePlayerList)
+Players.PlayerAdded:Connect(UpdatePlayerList)
+Players.PlayerRemoving:Connect(UpdatePlayerList)
 UpdatePlayerList()
 
--- FLING ACTIVATOR TOGGLE BUTTON
 local FlingBtn = Instance.new("TextButton", MainFrame)
-FlingBtn.Size, FlingBtn.Position = UDim2.new(0.43, 0, 0, 65), UDim2.new(0.53, 0, 0.25, 0)
-FlingBtn.Text = "💥 FLING ENGINE [OFF]"
-FlingBtn.BackgroundColor3, FlingBtn.TextColor3 = Color3.fromRGB(60, 60, 70), Color3.new(1, 1, 1)
+FlingBtn.Size = UDim2.new(0.43, 0, 0, 50)
+FlingBtn.Position = UDim2.new(0.53, 0, 0.24, 0)
+FlingBtn.Text = "💥 EXECUTING FLING"
+FlingBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 70)
+FlingBtn.TextColor3 = Color3.new(1, 1, 1)
 FlingBtn.Font = Enum.Font.SourceSansBold
 Instance.new("UICorner", FlingBtn)
-
 FlingBtn.MouseButton1Down:Connect(function()
-    Flags.FlingEngine = not Flags.FlingEngine
-    FlingBtn.Text = Flags.FlingEngine and "💥 FLING ENGINE [ON]" or "💥 FLING ENGINE [OFF]"
-    FlingBtn.BackgroundColor3 = Flags.FlingEngine and Color3.fromRGB(220, 20, 60) or Color3.fromRGB(60, 60, 70)
-    if Flags.FlingEngine then ExecuteTargetFling() end
+    Flags.FlingEngine = true
+    ExecuteTargetFling()
 end)
 
--- SCROLLING OPTIONS INTERFACE
 local Scroll = Instance.new("ScrollingFrame", MainFrame)
-Scroll.Size, Scroll.Position = UDim2.new(0.94, 0, 0.52, 0), UDim2.new(0.03, 0, 0.45, 0)
-Scroll.CanvasSize, Scroll.BackgroundTransparency = UDim2.new(0, 0, 3.5, 0), 1
+Scroll.Size = UDim2.new(0.94, 0, 0.54, 0)
+Scroll.Position = UDim2.new(0.03, 0, 0.43, 0)
+Scroll.CanvasSize = UDim2.new(0, 0, 3.8, 0)
+Scroll.BackgroundTransparency = 1
 Scroll.ScrollBarThickness = 3
+local ScrollList = Instance.new("UIListLayout", Scroll)
+ScrollList.SortOrder = Enum.SortOrder.LayoutOrder
+ScrollList.Padding = UDim.new(0, 6)
 
-local function AddMenuButton(text, pos, flagKey, defaultCol)
+local function AddMenuButton(text, layoutOrder, flagKey, defaultCol, callback)
     local btn = Instance.new("TextButton", Scroll)
-    btn.Size, btn.Position = UDim2.new(0.92, 0, 0, 36), pos
+    btn.Size = UDim2.new(0.92, 0, 0, 36)
+    btn.LayoutOrder = layoutOrder
     btn.Text = text .. " [OFF]"
-    btn.BackgroundColor3, btn.TextColor3 = Color3.fromRGB(40, 40, 50), Color3.new(1, 1, 1)
+    btn.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+    btn.TextColor3 = Color3.new(1, 1, 1)
     btn.Font = Enum.Font.SourceSansBold
+    btn.TextSize = 14
     Instance.new("UICorner", btn)
     
     btn.MouseButton1Down:Connect(function()
         Flags[flagKey] = not Flags[flagKey]
         btn.Text = text .. (Flags[flagKey] and " [ON]" or " [OFF]")
         btn.BackgroundColor3 = Flags[flagKey] and defaultCol or Color3.fromRGB(40, 40, 50)
+        if callback then callback(Flags[flagKey]) end
     end)
 end
 
-local function CreateSelector(label, items, pos, bgCol, callback)
+local function CreateSelector(label, items, layoutOrder, bgCol, callback)
     local index = 1
     local btn = Instance.new("TextButton", Scroll)
-    btn.Size, btn.Position = UDim2.new(0.92, 0, 0, 36), pos
+    btn.Size = UDim2.new(0.92, 0, 0, 36)
+    btn.LayoutOrder = layoutOrder
     btn.Text = label .. ": " .. string.upper(items[1])
-    btn.BackgroundColor3, btn.TextColor3 = bgCol, Color3.new(1, 1, 1)
+    btn.BackgroundColor3 = bgCol
+    btn.TextColor3 = Color3.new(1, 1, 1)
     btn.Font = Enum.Font.SourceSansBold
+    btn.TextSize = 14
     Instance.new("UICorner", btn)
     
     btn.MouseButton1Down:Connect(function()
@@ -292,26 +412,13 @@ local function CreateSelector(label, items, pos, bgCol, callback)
     end)
 end
 
--- --- MENU ARRAY PACK ---
-CreateSelector("🌾 CHOOSE SEED PACK", {"bamboo", "carrot", "strawberry"}, UDim2.new(0.04, 0, 0, 0), Color3.fromRGB(30, 144, 255), function(v) TargetSeed = v end)
-AddMenuButton("🛒 AUTO BUY SEEDS", UDim2.new(0.04, 0, 0, 42), "AutoBuy", Color3.fromRGB(0, 128, 128))
-AddMenuButton("🌙 NIGHT STEAL ENGINE", UDim2.new(0.04, 0, 0, 84), "NightSteal", Color3.fromRGB(199, 21, 133))
-AddMenuButton("⚡ EVENT SNIPER", UDim2.new(0.04, 0, 0, 126), "EventSniper", Color3.fromRGB(218, 165, 32))
-AddMenuButton("🚜 AUTO HARVEST & SELL", UDim2.new(0.04, 0, 0, 168), "AutoHarvestSell", Color3.fromRGB(205, 92, 92))
-AddMenuButton("📈 ENGINE FPS BOOST", UDim2.new(0.04, 0, 0, 210), "FPSBoost", Color3.fromRGB(46, 139, 87))
-AddMenuButton("⚡ TOXIC WALK SPEED (70)", UDim2.new(0.04, 0, 0, 252), "SpeedToggle", Color3.fromRGB(75, 0, 130))
-AddMenuButton("👻 NO COLLISION (NOCLIP)", UDim2.new(0.04, 0, 0, 294), "NoClip", Color3.fromRGB(105, 105, 105))
-AddMenuButton("🦘 UNLIMITED JUMP", UDim2.new(0.04, 0, 0, 336), "InfJump", Color3.fromRGB(70, 130, 180))
-
--- --- FIXED HIDE / TOGGLE ICON BUBBLE ---
-local ToggleButton = Instance.new("TextButton", ScreenGui)
-ToggleButton.Size, ToggleButton.Position = UDim2.new(0, 50, 0, 50), UDim2.new(0.02, 0, 0.4, 0)
-ToggleButton.Text = "MVX"
-ToggleButton.BackgroundColor3, ToggleButton.TextColor3 = Color3.fromRGB(138, 43, 226), Color3.new(1, 1, 1)
-ToggleButton.Font = Enum.Font.SourceSansBold
-Instance.new("UICorner", ToggleButton).CornerRadius = UDim.new(1, 0)
-
--- Tap to completely hide or show the panel window
-ToggleButton.MouseButton1Down:Connect(function() 
-    MainFrame.Visible = not MainFrame.Visible 
-end)
+CreateSelector("🌾 SEED TYPE SETTING", {"bamboo", "carrot", "strawberry", "mushroom"}, 1, Color3.fromRGB(30, 144, 255), function(v) TargetSeed = v end)
+CreateSelector("🧬 MUTATION SELECTION", {"none", "bloodlit", "rainbow", "mega", "gold"}, 2, Color3.fromRGB(139, 0, 0), function(v) TargetMutation = v end)
+AddMenuButton("🛒 AUTO BUY SEEDS", 3, "AutoBuy", Color3.fromRGB(0, 128, 128))
+AddMenuButton("💰 AUTO SELL CROPS", 4, "AutoSell", Color3.fromRGB(218, 112, 214))
+AddMenuButton("🌙 NIGHT STEAL ENGINE (HARVEST)", 5, "NightSteal", Color3.fromRGB(199, 21, 133))
+AddMenuButton("⚡ SPECIAL MOON SEED SNIPER", 6, "EventSniper", Color3.fromRGB(218, 165, 32))
+AddMenuButton("📈 FPS BOOST UTILITY", 7, "FPSBoost", Color3.fromRGB(46, 139, 87), ToggleFPSBoost)
+AddMenuButton("⚡ SPEED MODULATOR (70)", 8, "SpeedToggle", Color3.fromRGB(75, 0, 130))
+AddMenuButton("👻 NOCLIP SEAMLESS", 9, "NoClip", Color3.fromRGB(105, 105, 105))
+AddMenuButton("🦘 UNLIMITED JUMP", 10, "InfJump", Color3.fromRGB(70, 130, 180))
